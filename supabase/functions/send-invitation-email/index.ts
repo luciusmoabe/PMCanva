@@ -28,6 +28,15 @@ function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;')
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders })
@@ -37,16 +46,16 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'Method not allowed' }, 405)
   }
 
-  let body: { invitationId?: string; appUrl?: string }
+  let body: { invitationId?: string }
   try {
     body = await req.json()
   } catch {
     return jsonResponse({ error: 'Corpo da requisicao invalido.' }, 400)
   }
 
-  const { invitationId, appUrl } = body
-  if (!invitationId || !appUrl) {
-    return jsonResponse({ error: 'invitationId e appUrl sao obrigatorios.' }, 400)
+  const { invitationId } = body
+  if (!invitationId) {
+    return jsonResponse({ error: 'invitationId obrigatorio.' }, 400)
   }
 
   const authHeader = req.headers.get('Authorization')
@@ -80,9 +89,29 @@ Deno.serve(async (req) => {
   }
 
   const fromAddress = Deno.env.get('RESEND_FROM') || 'projectly <onboarding@resend.dev>'
+  const configuredAppUrl = Deno.env.get('APP_URL') || Deno.env.get('SITE_URL')
+  if (!configuredAppUrl) {
+    return jsonResponse({ error: 'APP_URL/SITE_URL nao configurada. Configure a URL publica do aplicativo.' }, 500)
+  }
+
+  let appUrl: URL
+  try {
+    appUrl = new URL(configuredAppUrl)
+  } catch {
+    return jsonResponse({ error: 'APP_URL/SITE_URL invalida.' }, 500)
+  }
+
+  if (appUrl.protocol !== 'https:' || appUrl.username || appUrl.password) {
+    return jsonResponse({ error: 'APP_URL/SITE_URL deve usar HTTPS e nao pode conter credenciais.' }, 500)
+  }
+
   const orgRaw = invitation.organizations as { name: string } | { name: string }[] | null
   const orgName = (Array.isArray(orgRaw) ? orgRaw[0]?.name : orgRaw?.name) || 'um workspace'
   const roleLabel = roleLabels[invitation.role as string] ?? invitation.role
+  const safeOrgName = escapeHtml(orgName)
+  const safeRoleLabel = escapeHtml(roleLabel)
+  const safeAppUrl = escapeHtml(appUrl.toString())
+  const subjectOrgName = String(orgName).replace(/[\r\n]/g, ' ').trim().slice(0, 200)
 
   const emailRes = await fetch(RESEND_API_URL, {
     method: 'POST',
@@ -93,11 +122,11 @@ Deno.serve(async (req) => {
     body: JSON.stringify({
       from: fromAddress,
       to: [invitation.email],
-      subject: `Você foi convidado para ${orgName} no projectly`,
+      subject: `Você foi convidado para ${subjectOrgName} no projectly`,
       html: `
         <p>Olá,</p>
-        <p>Você foi convidado para participar de <strong>${orgName}</strong> no projectly, como <strong>${roleLabel}</strong>.</p>
-        <p><a href="${appUrl}">Entre ou crie sua conta com este e-mail</a> para aceitar o convite — ele aparece automaticamente assim que você faz login.</p>
+        <p>Você foi convidado para participar de <strong>${safeOrgName}</strong> no projectly, como <strong>${safeRoleLabel}</strong>.</p>
+        <p><a href="${safeAppUrl}">Entre ou crie sua conta com este e-mail</a> para aceitar o convite — ele aparece automaticamente assim que você faz login.</p>
         <p style="color:#8b9793;font-size:12px">Se você não esperava este e-mail, pode ignorá-lo.</p>
       `,
     }),

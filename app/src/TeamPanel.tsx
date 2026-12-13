@@ -41,7 +41,7 @@ function TeamPanel({ organizationId, role }: { organizationId: string; role: Mem
       setInviteEmail('')
       refreshInvitations()
       try {
-        await sendInvitationEmail(invitation.id, window.location.origin)
+        await sendInvitationEmail(invitation.id)
       } catch (emailError) {
         setEmailWarning(`Convite criado, mas o e-mail não foi enviado (${emailError instanceof Error ? emailError.message : 'erro desconhecido'}). Avise a pessoa por fora por enquanto.`)
       }

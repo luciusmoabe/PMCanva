@@ -34,8 +34,9 @@ Para ativar o envio de verdade:
 2. Instale/atualize a Supabase CLI (`npm install -g supabase` ou `npx supabase --version`) e faça login: `supabase login`.
 3. Vincule este projeto ao seu projeto Supabase: `supabase link --project-ref <seu-project-ref>` (o ref aparece na URL do painel, `https://supabase.com/dashboard/project/<ref>`).
 4. Configure a chave como secret da function: `supabase secrets set RESEND_API_KEY=sua_api_key`.
-5. Implante a function: `supabase functions deploy send-invitation-email`.
-6. (Opcional) Sem verificar um domínio próprio no Resend, os e-mails só saem usando o remetente de teste `onboarding@resend.dev` — funciona para qualquer destinatário, mas identifica o remetente como "via resend.dev". Para usar seu próprio domínio, verifique-o no Resend e defina `supabase secrets set RESEND_FROM="Seu Nome <voce@seudominio.com>"`.
+5. Configure a URL pública HTTPS do aplicativo como secret da function: `supabase secrets set APP_URL=https://seudominio.com`.
+6. Implante a function: `supabase functions deploy send-invitation-email`.
+7. (Opcional) Sem verificar um domínio próprio no Resend, os e-mails só saem usando o remetente de teste `onboarding@resend.dev` — funciona para qualquer destinatário, mas identifica o remetente como "via resend.dev". Para usar seu próprio domínio, verifique-o no Resend e defina `supabase secrets set RESEND_FROM="Seu Nome <voce@seudominio.com>"`.
 
 Sem esses passos, tudo no app continua funcionando exatamente como antes — o e-mail é a única peça opcional.
 
